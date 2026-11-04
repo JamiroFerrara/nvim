@@ -1375,18 +1375,33 @@ function appendRunLog(body, key, opts) {
 // ---- capture ------------------------------------------------------------
 
 // The destinations the capture form offers: the entry the view has selected
-// (the editor's `c`, a child of that entry), then every project of the rail
-// (`^`, which lands the entry under the project's own headline).
+// (the editor's `c`, a child of that entry), then the project the rail is on,
+// then every other project (`^`, which lands the entry under the project's
+// own headline). The first entry is the one a capture takes when nothing is
+// picked, so it has to be what the page is about: the selected entry only
+// counts while it belongs to the scope on screen, and the scoped project
+// comes before the rest of the rail -- a detail pane left open on another
+// project's ticket used to make `c` capture into that other project.
 function destinations() {
   const out = [];
+  const scoped = state.selection === 'all' ? null : state.selection;
   const selected = state.selectedEntry;
-  if (selected) {
+  if (selected && (!scoped || selected.file === scoped)) {
     out.push({
       label: 'under “' + selected.title + '”',
       entry: { file: selected.file, line: selected.line, id: selected.id },
     });
   }
-  for (const project of state.data.projects) {
+  const projects = state.data.projects;
+  const current = scoped ? projects.find((project) => project.path === scoped) : null;
+  if (scoped) {
+    out.push({
+      label: 'under ' + (current ? current.name : scoped.split('/').pop().replace(/\.org$/, '')),
+      entry: { file: scoped },
+    });
+  }
+  for (const project of projects) {
+    if (project === current) continue;
     out.push({ label: 'under ' + project.name, entry: { file: project.path } });
   }
   return out;
