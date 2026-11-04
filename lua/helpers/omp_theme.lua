@@ -1,6 +1,15 @@
 --- The theme the `omp` instances this config starts paint with: nvim's own, so
 --- the agent's pane and the buffer beside it read as one surface.
 ---
+--- The same overlay carries how a resize of the pane is painted
+--- (`tui.resizeScrollback: preserve`). omp's default rebuilds the transcript
+--- on every width change -- it erases the scrollback and replays the whole
+--- conversation at the new width, which in the nvim terminal the pane runs in
+--- means thousands of duplicate lines pushed into the buffer's scrollback and
+--- the view jumping with them. `preserve` repaints the viewport only, leaving
+--- the history wrapped as it was, so changing the pane size costs a step, not
+--- a replay.
+---
 --- The overlay rides on the process (`--config`), never in omp's own settings
 --- directory: an `omp` started by hand keeps the theme the user picked there,
 --- while every instance this config opens follows the editor. The names are
@@ -35,6 +44,8 @@ function M.argv()
     'theme:',
     '  dark: ' .. DARK,
     '  light: ' .. LIGHT,
+    'tui:',
+    '  resizeScrollback: preserve',
   }, file)
   return { '--config', file }
 end
