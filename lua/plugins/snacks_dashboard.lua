@@ -53,25 +53,23 @@ local quotes = {
 }
 
 -- The splash's skull: the same jolly roger ui/home.html wears (Joan G. Stark's
--- line art, 50 columns). Snacks splits the header on its newlines and centers
--- every one of them, so the art sits over the quote exactly as it does there.
-local skull = [==[.=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-.
-|                     ______                     |
-|                  .-"      "-.                  |
-|                 /            \                 |
-|     _          |              |          _     |
-|    ( \         |,  .-.  .-.  ,|         / )    |
-|     > "=._     | )(__/  \__)( |     _.=" <     |
-|    (_/"=._"=._ |/     /\     \| _.="_.="\_)    |
-|           "=._"(_     ^^     _)"_.="           |
-|               "=\__|IIIIII|__/="               |
-|              _.="| \IIIIII/ |"=._              |
-|    _     _.="_.="\          /"=._"=._     _    |
-|   ( \_.="_.="     `--------`     "=._"=._/ )   |
-|    > _.="                            "=._ <    |
-|   (_/   jgs                              \_)   |
-|                                                |
-'-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=']==]
+-- line art, 42 columns, her border and initials cut away). Snacks splits the
+-- header on its newlines and centers every one of them, so the art sits over
+-- the quote exactly as it does there.
+local skull = [==[                  ______                  
+               .-"      "-.               
+              /            \              
+  _          |              |          _  
+ ( \         |,  .-.  .-.  ,|         / ) 
+  > "=._     | )(__/  \__)( |     _.=" <  
+ (_/"=._"=._ |/     /\     \| _.="_.="\_) 
+        "=._"(_     ^^     _)"_.="        
+            "=\__|IIIIII|__/="            
+           _.="| \IIIIII/ |"=._           
+ _     _.="_.="\          /"=._"=._     _ 
+( \_.="_.="     `--------`     "=._"=._/ )
+ > _.="                            "=._ < 
+(_/                                    \_)]==]
 
 return {
   "folke/snacks.nvim",
