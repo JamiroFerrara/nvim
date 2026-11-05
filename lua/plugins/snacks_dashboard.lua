@@ -52,6 +52,27 @@ local quotes = {
   "It's the question that drives us, Neo."
 }
 
+-- The splash's skull: the same jolly roger ui/home.html wears (Joan G. Stark's
+-- line art, 50 columns). Snacks splits the header on its newlines and centers
+-- every one of them, so the art sits over the quote exactly as it does there.
+local skull = [==[.=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-.
+|                     ______                     |
+|                  .-"      "-.                  |
+|                 /            \                 |
+|     _          |              |          _     |
+|    ( \         |,  .-.  .-.  ,|         / )    |
+|     > "=._     | )(__/  \__)( |     _.=" <     |
+|    (_/"=._"=._ |/     /\     \| _.="_.="\_)    |
+|           "=._"(_     ^^     _)"_.="           |
+|               "=\__|IIIIII|__/="               |
+|              _.="| \IIIIII/ |"=._              |
+|    _     _.="_.="\          /"=._"=._     _    |
+|   ( \_.="_.="     `--------`     "=._"=._/ )   |
+|    > _.="                            "=._ <    |
+|   (_/   jgs                              \_)   |
+|                                                |
+'-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=']==]
+
 return {
   "folke/snacks.nvim",
   ---@type snacks.Config
@@ -83,7 +104,7 @@ return {
           -- { icon = " ", key = "q", desc = "Quit", action = ":qa" },
         },
         -- Used by the `header` section
-        header = quotes[math.random(#quotes)]
+        header = skull .. "\n\n" .. quotes[math.random(#quotes)]
       },
       -- item field formatters
       formats = {
