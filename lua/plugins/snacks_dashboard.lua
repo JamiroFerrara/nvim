@@ -102,7 +102,7 @@ return {
           -- { icon = " ", key = "q", desc = "Quit", action = ":qa" },
         },
         -- Used by the `header` section
-        header = skull .. "\n\n" .. quotes[math.random(#quotes)]
+        header = quotes[math.random(#quotes)]
       },
       -- item field formatters
       formats = {
