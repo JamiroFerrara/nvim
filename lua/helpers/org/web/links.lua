@@ -15,8 +15,12 @@ local M = {}
 local MARKER = 'omp-l'
 
 -- a `[[file:path::62]` target: the number goes behind the marker, the rest of
--- the link (its description, its other half) is copied as written
+-- the link (its description, its other half) is copied as written. A
+-- fingerprinted target (`::62#3fa9c1d2e0b4`, helpers/org/source.lua) keeps its
+-- number and drops the fingerprint: the page opens the file at the line, and
+-- the code check is the editor's.
 local LINE_SEARCH = '(%[%[file:[^%]]-)::(%d+)%]'
+local FINGERPRINT_SEARCH = '(%[%[file:[^%]]-)::(%d+)#%x+%]'
 
 --- The lines to export, with a `::62` search option marked as a line number.
 --- Every other line comes back as it was.
@@ -26,7 +30,10 @@ function M.lines(lines)
   local out = {}
   for i, line in ipairs(lines) do
     if line:find('[[file:', 1, true) then
-      out[i] = line:gsub(LINE_SEARCH, function(head, number)
+      local rewritten = line:gsub(LINE_SEARCH, function(head, number)
+        return head .. '::#' .. MARKER .. number .. ']'
+      end)
+      out[i] = rewritten:gsub(FINGERPRINT_SEARCH, function(head, number)
         return head .. '::#' .. MARKER .. number .. ']'
       end)
     else

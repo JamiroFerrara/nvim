@@ -1466,6 +1466,10 @@ return {
     require('helpers.org.decorations').setup()
     require('helpers.org.links').setup()
     require('helpers.org.entry').setup()
+    -- checks the code a fingerprinted `file:` link names still sits in the
+    -- file it names, and follows the file link at the line it moved to
+    -- (helpers/org/source.lua)
+    require('helpers.org.source').setup()
     require('helpers.org.commits').setup()
     require('helpers.org.wrap').setup()
     -- the group view's `changed-down` sorting strategy: it reads the same
