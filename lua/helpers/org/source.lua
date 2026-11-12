@@ -107,31 +107,105 @@ function M.link(path, line)
   return ('[[file:%s::%d#%s][%s:%d]]'):format(target, line, M.fingerprint(text), short, line)
 end
 
---- Follow a fingerprinted link: resolve the path, migrate the line, hand the
---- plain `file:path::line` to the opener org.nvim and this config already
---- wrap -- or say why nothing opened.
+--- Put the place a link is followed from on the jump list, so `CTRL-O` comes
+--- back to it. A buffer already loaded is shown with `nvim_set_current_buf`,
+--- which records no jump; an unloaded one is `:edit`ed, which does. The mark
+--- is harmless in the second case: both entries name the same place.
+---@param path string the file the link opens
+---@param bufnr integer the buffer the link is followed from
+local function push_jump(path, bufnr)
+  local here = vim.api.nvim_buf_get_name(bufnr)
+  if here ~= '' and vim.fs.normalize(here) == vim.fs.normalize(path) then
+    return
+  end
+  vim.api.nvim_buf_call(bufnr, function()
+    vim.cmd "normal! m'"
+  end)
+end
+
+--- The window showing `path`, or nil when no window does.
+---@param path string
+---@return integer|nil
+local function window_of(path)
+  local want = vim.fs.normalize(path)
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
+    if name ~= '' and vim.fs.normalize(name) == want then
+      return win
+    end
+  end
+  return nil
+end
+
+--- The type, path and search option of a `file:` link target
+--- (`file+sys:~/x.lua::62`), or nil when the target is not one.
+---@param target string
+---@return string|nil kind, string|nil path, string|nil search
+local function parse(target)
+  local kind, rest = target:match '^(file[^:]*):(.+)$'
+  if not kind then
+    return nil
+  end
+  local path, search = rest:match '^(.-)::(.*)$'
+  return kind, path or rest, search
+end
+
+--- Follow a `file:` link that names a line of a file this config can open in
+--- a window: check the code when the link carries a fingerprint, push the
+--- jump, visit the file, and put the cursor on the line.
+---
+--- The line is placed here, not by org.nvim's own numeric search, because that
+--- one pushes a second jump from inside the target -- the file's first line --
+--- which made `CTRL-O` take two presses to come back to the ticket.
 ---@param open function the opener being wrapped
 ---@param links table `org.links`
 ---@param target string
----@param opts table?
+---@param opts table
 ---@return boolean|nil opened
 local function follow(open, links, target, opts)
-  local path, line, fp = target:match(TARGET)
-  if not path then
+  local kind, path, search = parse(target)
+  if not kind then
     return nil
   end
-  opts = opts or {}
   local bufnr = opts.bufnr or vim.api.nvim_get_current_buf()
   local full = links.file_link_path(path, bufnr)
-  local at = M.locate(full, tonumber(line), fp)
-  if not at then
-    require('org.utils').error(('the code this link names is no longer in %s (line %s)'):format(vim.fn.fnamemodify(full, ':~'), line))
-    return nil
+  local line, fp
+  if search then
+    local number, hex = search:match '^(%d+)#(%x+)$'
+    if number then
+      line, fp = tonumber(number), hex
+    else
+      line = tonumber(search)
+    end
   end
-  if at ~= tonumber(line) then
-    vim.notify(('code moved: %s:%s -> %d'):format(vim.fn.fnamemodify(full, ':~'), line, at), vim.log.levels.INFO)
+  if fp then
+    local at = M.locate(full, line, fp)
+    if not at then
+      require('org.utils').error(('the code this link names is no longer in %s (line %s)'):format(vim.fn.fnamemodify(full, ':~'), line))
+      -- handled: the link's code is gone, so no other door may open it
+      return false
+    end
+    if at ~= line then
+      vim.notify(('code moved: %s:%s -> %d'):format(vim.fn.fnamemodify(full, ':~'), line, at), vim.log.levels.INFO)
+    end
+    line = at
   end
-  return open(('file:%s::%d'):format(path, at), opts)
+  if full:match '%.org$' then
+    -- an org file opens as its entry (helpers/org/entry.lua): a fingerprint's
+    -- line is what it takes, so the line is kept and the fingerprint dropped
+    return open(line and ('%s:%s::%d'):format(kind, path, line) or target, opts)
+  end
+  push_jump(full, bufnr)
+  if not line then
+    return open(target, opts)
+  end
+  local opened = open(('%s:%s'):format(kind, path), opts)
+  local win = window_of(full)
+  if win then
+    local last = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
+    vim.api.nvim_win_set_cursor(win, { math.max(1, math.min(line, last)), 0 })
+  end
+  return opened
 end
 
 function M.setup()
@@ -141,14 +215,20 @@ function M.setup()
   require('org.lazy').on_load('org.links', 'source_links', function(links)
     local open = links.open
     links.open = function(target, opts)
-      if type(target) ~= 'string' or not target:match(TARGET) then
+      opts = opts or {}
+      if type(target) ~= 'string' then
         return open(target, opts)
       end
       local ok, opened = pcall(follow, open, links, target, opts)
       if not ok then
-        -- a link that cannot be checked still opens: saying so beats a door
-        -- that stops working on an unexpected target
+        -- a link that cannot be read still opens: saying so beats a door that
+        -- stops working on an unexpected target
         require('org.utils').warn('org-source: ' .. tostring(opened))
+        return open(target, opts)
+      end
+      if opened == nil then
+        -- no line this module can place (a heading search, a link naming no
+        -- file): org.nvim's own handling, exactly as before
         return open(target, opts)
       end
       return opened
