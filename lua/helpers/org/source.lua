@@ -107,34 +107,26 @@ function M.link(path, line)
   return ('[[file:%s::%d#%s][%s:%d]]'):format(target, line, M.fingerprint(text), short, line)
 end
 
---- Put the place a link is followed from on the jump list, so `CTRL-O` comes
---- back to it. A buffer already loaded is shown with `nvim_set_current_buf`,
---- which records no jump; an unloaded one is `:edit`ed, which does. The mark
---- is harmless in the second case: both entries name the same place.
----@param path string the file the link opens
----@param bufnr integer the buffer the link is followed from
-local function push_jump(path, bufnr)
-  local here = vim.api.nvim_buf_get_name(bufnr)
-  if here ~= '' and vim.fs.normalize(here) == vim.fs.normalize(path) then
-    return
-  end
-  vim.api.nvim_buf_call(bufnr, function()
-    vim.cmd "normal! m'"
-  end)
-end
+-- the marks an entry scratch keeps on the buffer it copies
+-- (helpers/org/entry.lua), so a jump taken out of the scratch can name the
+-- ticket it stood for
+local ENTRY_NS = vim.api.nvim_create_namespace 'org_entry_scratch'
 
---- The window showing `path`, or nil when no window does.
----@param path string
----@return integer|nil
-local function window_of(path)
-  local want = vim.fs.normalize(path)
-  for _, win in ipairs(vim.api.nvim_list_wins()) do
-    local name = vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(win))
-    if name ~= '' and vim.fs.normalize(name) == want then
-      return win
+--- Where `CTRL-O` should come back to after a jump out of `bufnr`: the buffer
+--- itself, or -- for an entry scratch, which is wiped the moment it is left --
+--- the ticket it copies, at the entry's first line.
+---@param bufnr integer
+---@return integer buf, integer|nil line
+local function jump_place(bufnr)
+  local src = vim.b[bufnr].org_entry_source
+  local mark = vim.b[bufnr].org_entry_mark
+  if type(src) == 'number' and vim.api.nvim_buf_is_valid(src) and type(mark) == 'number' then
+    local pos = vim.api.nvim_buf_get_extmark_by_id(src, ENTRY_NS, mark, {})
+    if pos[1] then
+      return src, pos[1] + 1
     end
   end
-  return nil
+  return bufnr, nil
 end
 
 --- The type, path and search option of a `file:` link target
@@ -150,13 +142,19 @@ local function parse(target)
   return kind, path or rest, search
 end
 
---- Follow a `file:` link that names a line of a file this config can open in
---- a window: check the code when the link carries a fingerprint, push the
---- jump, visit the file, and put the cursor on the line.
+--- Follow a plain `file:` link that names a line of a file: check the code
+--- when the link carries a fingerprint, then visit the file with `:edit +N`.
 ---
---- The line is placed here, not by org.nvim's own numeric search, because that
---- one pushes a second jump from inside the target -- the file's first line --
---- which made `CTRL-O` take two presses to come back to the ticket.
+--- org.nvim's own numeric search is not used here for two reasons. It records
+--- a jump from inside the target -- the target's first line -- so the first
+--- `CTRL-O` was a no-op; and a buffer already loaded is shown with
+--- `nvim_set_current_buf`, which records no jump at all, so `CTRL-O` skipped
+--- the snippet the second time the same file was opened. `:edit` records the
+--- place it leaves, loaded or not, and `+N` puts the cursor on the line.
+---
+--- The place it leaves is the buffer's own, or the ticket an entry scratch
+--- copies: the scratch is wiped as soon as the window shows something else,
+--- and a jump into a wiped buffer comes back to nothing.
 ---@param open function the opener being wrapped
 ---@param links table `org.links`
 ---@param target string
@@ -190,22 +188,33 @@ local function follow(open, links, target, opts)
     end
     line = at
   end
+  if kind ~= 'file' or not line or (opts.arg or 0) > 0 then
+    -- a `file+sys:`/`file+emacs:` link, one naming no line, or a count asking
+    -- for the system app or another window: org.nvim's own handling
+    return nil
+  end
   if full:match '%.org$' then
     -- an org file opens as its entry (helpers/org/entry.lua): a fingerprint's
     -- line is what it takes, so the line is kept and the fingerprint dropped
-    return open(line and ('%s:%s::%d'):format(kind, path, line) or target, opts)
+    return open(('%s:%s::%d'):format(kind, path, line), opts)
   end
-  push_jump(full, bufnr)
-  if not line then
-    return open(target, opts)
+  local stat = vim.uv.fs_stat(full)
+  if not stat or stat.type ~= 'file' or path:find '[*?{]' then
+    -- a wildcard, a directory's index, a missing file: org.nvim's own handling
+    return nil
   end
-  local opened = open(('%s:%s'):format(kind, path), opts)
-  local win = window_of(full)
-  if win then
-    local last = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
-    vim.api.nvim_win_set_cursor(win, { math.max(1, math.min(line, last)), 0 })
+  local here = vim.api.nvim_buf_get_name(bufnr)
+  if here ~= '' and vim.fs.normalize(here) == vim.fs.normalize(full) then
+    vim.api.nvim_win_set_cursor(0, { math.min(line, vim.api.nvim_buf_line_count(bufnr)), 0 })
+    return true
   end
-  return opened
+  local before, at = jump_place(bufnr)
+  if at then
+    vim.api.nvim_win_set_buf(0, before)
+    vim.api.nvim_win_set_cursor(0, { math.min(at, vim.api.nvim_buf_line_count(before)), 0 })
+  end
+  vim.cmd(('hide edit +%d %s'):format(line, vim.fn.fnameescape(full)))
+  return true
 end
 
 function M.setup()
