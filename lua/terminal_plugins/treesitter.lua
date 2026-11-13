@@ -13,7 +13,11 @@ return { -- Highlight, edit, and navigate code
   },
   -- lazy = 'BufReadPre',
   opts = {
-    ensure_installed = { 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'vim', 'vimdoc', 'c_sharp', 'php', 'javascript', 'typescript' },
+    -- `php_only` is the second php grammar (no HTML around the `<?php`): the
+    -- org queries (queries/org/injections.scm) parse a tagless
+    -- `#+begin_src php` body with it, since a note quotes the snippet, not the
+    -- file, and the `php` grammar shows a tagless body as plain HTML text.
+    ensure_installed = { 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'vim', 'vimdoc', 'c_sharp', 'php', 'php_only', 'javascript', 'typescript' },
     -- `org` is neither installed nor updated automatically: the config
     -- function below installs it itself, once, and keeps `auto_install` off
     -- it. Filetype detection fires `FileType` twice for a buffer opened at
