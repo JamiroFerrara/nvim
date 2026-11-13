@@ -8,6 +8,11 @@
 -- alternative, wrapping the code or the table, is what this exists to
 -- prevent.
 --
+-- A `markdown` (or `md`, or `org`) body is a document and not code: the vault
+-- keeps every agent hand-back inside `#+begin_src markdown`, so its lines are
+-- prose and wrap like the rest of the buffer. A `|` table inside one still
+-- does not, and neither does a ```` ``` ```` code sample in it.
+--
 -- The ranges are read from the buffer text and cached per `changedtick`: a
 -- cursor move or scroll costs a lookup, a scan only happens after an edit.
 local M = {}
@@ -15,9 +20,14 @@ local M = {}
 local group = vim.api.nvim_create_augroup('org_nowrap', { clear = true })
 local cache = {}
 
-local BEGIN = '^%s*#%+begin_src'
+local BEGIN = '^%s*#%+begin_src%s*(%S*)'
 local END = '^%s*#%+end_src'
+local FENCE = '^%s*```'
 local ROW = '^%s*|'
+
+--- The languages whose src body is a document, not code: the lines of one
+--- wrap. Everything else is code and is kept as written.
+local PROSE = { markdown = true, md = true, org = true }
 
 --- Whether org's `wrap` handling applies to `buf`: a real org buffer or its
 --- capture/entry scratch (acwrite), not the agenda views or a nofile helper.
@@ -29,9 +39,11 @@ local function org_buffer(buf)
 end
 
 --- The `[first, last]` line pairs that must not wrap in `buf`: the body of
---- every src block (its fence lines excluded, an unterminated block running
---- to the last line) and every run of contiguous table rows; a src body's
---- lines are never read as table rows.
+--- every src block whose language is code (its fence lines excluded, an
+--- unterminated block running to the last line), the body of every ```` ``` ````
+--- fence inside a document block, and every run of contiguous table rows, a
+--- document block's table rows included; a code body's lines are never read as
+--- table rows.
 ---@param buf integer
 ---@return table
 local function nowrap_ranges(buf)
@@ -42,16 +54,48 @@ local function nowrap_ranges(buf)
   end
   local ranges = {}
   local start
+  local prose
+  local fence
   local row_from
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   for i, line in ipairs(lines) do
     local lower = line:lower()
     if start then
       if lower:match(END) then
-        if i > start + 1 then
+        if fence and i > fence + 1 then
+          ranges[#ranges + 1] = { fence + 1, i - 1 }
+        end
+        if row_from then
+          ranges[#ranges + 1] = { row_from, i - 1 }
+          row_from = nil
+        end
+        if not prose and i > start + 1 then
           ranges[#ranges + 1] = { start + 1, i - 1 }
         end
-        start = nil
+        start, prose, fence = nil, nil, nil
+      elseif fence then
+        -- inside a document's code fence: code, never a table
+        if line:match(FENCE) then
+          if i > fence + 1 then
+            ranges[#ranges + 1] = { fence + 1, i - 1 }
+          end
+          fence = nil
+        end
+      elseif prose then
+        -- a document's own lines wrap; its table is still a grid, and a
+        -- fenced code sample in it is still code
+        if line:match(FENCE) then
+          if row_from then
+            ranges[#ranges + 1] = { row_from, i - 1 }
+            row_from = nil
+          end
+          fence = i
+        elseif line:match(ROW) then
+          row_from = row_from or i
+        elseif row_from then
+          ranges[#ranges + 1] = { row_from, i - 1 }
+          row_from = nil
+        end
       end
     elseif lower:match(BEGIN) then
       if row_from then
@@ -59,6 +103,7 @@ local function nowrap_ranges(buf)
         row_from = nil
       end
       start = i
+      prose = PROSE[lower:match(BEGIN)] or nil
     elseif line:match(ROW) then
       row_from = row_from or i
     elseif row_from then
@@ -66,8 +111,12 @@ local function nowrap_ranges(buf)
       row_from = nil
     end
   end
-  if start and #lines > start then
-    ranges[#ranges + 1] = { start + 1, #lines }
+  if start then
+    if fence and #lines > fence then
+      ranges[#ranges + 1] = { fence + 1, #lines }
+    elseif not prose and #lines > start then
+      ranges[#ranges + 1] = { start + 1, #lines }
+    end
   end
   if row_from then
     ranges[#ranges + 1] = { row_from, #lines }
