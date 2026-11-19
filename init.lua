@@ -1,3 +1,8 @@
+-- tmux starts nvim with a soft open-file limit of 1024, and a long session
+-- reaches it: the shada write on exit then fails with E886. Lift it before
+-- any plugin has opened a descriptor.
+require('helpers.limits').raise_open_files()
+
 -- Leader and Local Leader Keys
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
