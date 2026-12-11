@@ -40,5 +40,8 @@ return {
     if paths then
       loader.lazy_load { paths = paths }
     end
+    require('luasnip.loaders.from_lua').lazy_load { paths = user_settings.lua.paths, include = { 'sql' } }
+    require('luasnip').filetype_extend('mysql', { 'sql' })
+    require('luasnip').filetype_extend('plsql', { 'sql' })
   end,
 }
