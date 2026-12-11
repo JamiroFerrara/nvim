@@ -702,6 +702,7 @@ return {
   -- Terminal Normal Mode
   tn = {
     ['f'] = { '<cmd>lua require("flash").jump()<cr>', desc = 'Flash jump' },
+    ['<C-f>'] = { '<cmd>lua require("flash").jump()<cr>', desc = 'Flash jump' },
     ['<leader>x'] = {
       function()
         local word = vim.fn.expand '<cWORD>'
