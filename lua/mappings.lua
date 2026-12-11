@@ -477,6 +477,7 @@ return {
     ['<C-q>'] = { '<C-\\><C-n>:q<cr>', desc = 'Quit' },
     ['<C-t>'] = { '<C-\\><C-n>:q<cr>', desc = 'Quit' },
     ['<M-w>'] = { '<C-\\><C-n><cmd>q<cr>', desc = 'Quit' },
+    ['<A-f>'] = { '<C-\\><C-n><cmd>lua require("flash").jump()<cr>', desc = 'Flash jump' },
     ['§'] = {
       function()
         require('helpers.org.agenda').toggle_view('agenda', function()
@@ -699,6 +700,7 @@ return {
 
   -- Terminal Normal Mode
   tn = {
+    ['f'] = { '<cmd>lua require("flash").jump()<cr>', desc = 'Flash jump' },
     ['<leader>x'] = {
       function()
         local word = vim.fn.expand '<cWORD>'
